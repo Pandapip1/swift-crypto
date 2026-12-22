@@ -466,6 +466,22 @@ extension _RSA.Signing.PrivateKey {
             padding: padding
         )
     }
+
+    /// Generates an RSA signature over a block with no padding applied.
+    ///
+    /// This is the bare RSA private-key operation, for interoperating with protocols that pad themselves.
+    ///
+    /// - Warning: Signing an unpadded block is not a secure signature scheme on its own. Users should prefer
+    ///            `signature(for:padding:)` in most cases.
+    ///
+    /// - Parameter block: The block to sign. It must be exactly as long as the modulus, and numerically smaller than it.
+    /// - Returns: The RSA Signature.
+    /// - Throws: If the block has the wrong length or there is a failure producing the signature.
+    public func signature<D: DataProtocol>(
+        forUnsafeUncheckedUnpaddedBlock block: D
+    ) throws -> _RSA.Signing.RSASignature {
+        try self.backing.signature(forUnsafeUncheckedUnpaddedBlock: block)
+    }
  }
 
 @available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
@@ -543,6 +559,19 @@ extension _RSA.Signing.PublicKey {
             hashDigestType: hashDigestType,
             padding: padding
         )
+    }
+
+    /// Verifies an RSA signature against a block with no padding applied.
+    ///
+    /// - Parameters:
+    ///   - signature: The signature to verify.
+    ///   - block: The exact block the signature must carry.
+    /// - Returns: True if the signature recovers `block`, false otherwise.
+    public func isValidSignature<D: DataProtocol>(
+        _ signature: _RSA.Signing.RSASignature,
+        forUnsafeUncheckedUnpaddedBlock block: D
+    ) -> Bool {
+        self.backing.isValidSignature(signature, forUnsafeUncheckedUnpaddedBlock: block)
     }
 
     /// Verifies an RSASSA-PKCS1-v1_5 signature against a caller-supplied payload, without checking that the payload is a `DigestInfo`.

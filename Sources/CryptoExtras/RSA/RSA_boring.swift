@@ -181,6 +181,14 @@ extension BoringSSLRSAPrivateKey {
         try self.backing.signature(forDigestBytes: digest, hashDigestType: hashDigestType, padding: padding)
     }
 
+    internal func signature<D: DataProtocol>(
+        forUnsafeUncheckedUnpaddedBlock block: D
+    ) throws
+        -> _RSA.Signing.RSASignature
+    {
+        try self.backing.signature(forUnsafeUncheckedUnpaddedBlock: block)
+    }
+
     internal func decrypt<D: DataProtocol>(_ data: D, padding: _RSA.Encryption.Padding) throws -> Data {
         try self.backing.decrypt(data, padding: padding)
     }
@@ -223,6 +231,13 @@ extension BoringSSLRSAPublicKey {
             hashDigestType: hashDigestType,
             padding: padding
         )
+    }
+
+    func isValidSignature<D: DataProtocol>(
+        _ signature: _RSA.Signing.RSASignature,
+        forUnsafeUncheckedUnpaddedBlock block: D
+    ) -> Bool {
+        self.backing.isValidSignature(signature, forUnsafeUncheckedUnpaddedBlock: block)
     }
 
     internal func encrypt<D: DataProtocol>(_ data: D, padding: _RSA.Encryption.Padding) throws -> Data {
@@ -450,6 +465,32 @@ extension BoringSSLRSAPublicKey {
                     }
                 }
                 return rc == 1
+            }
+        }
+
+        fileprivate func isValidSignature<D: DataProtocol>(
+            _ signature: _RSA.Signing.RSASignature,
+            forUnsafeUncheckedUnpaddedBlock block: D
+        ) -> Bool {
+            let rsaPublicKey = EVP_PKEY_get0_RSA(self.pointer)
+
+            return withUnsafeTemporaryAllocation(of: UInt8.self, capacity: self.modulusByteCount) { recovered in
+                signature.withUnsafeBytes { signaturePtr in
+                    var recoveredCount = 0
+                    guard
+                        RSA_verify_raw(
+                            rsaPublicKey,
+                            &recoveredCount,
+                            recovered.baseAddress,
+                            recovered.count,
+                            signaturePtr.baseAddress,
+                            signaturePtr.count,
+                            RSA_NO_PADDING
+                        ) == 1
+                    else { return false }
+                    // Everything here is public, so a variable-time comparison is fine.
+                    return recovered.prefix(recoveredCount).elementsEqual(block)
+                }
             }
         }
 
@@ -984,6 +1025,32 @@ extension BoringSSLRSAPrivateKey {
                     throw CryptoKitError.internalBoringSSLError()
                 }
 
+                length = outputLength
+            }
+            return _RSA.Signing.RSASignature(signatureBytes: output)
+        }
+
+        fileprivate func signature<D: DataProtocol>(
+            forUnsafeUncheckedUnpaddedBlock block: D
+        ) throws
+            -> _RSA.Signing.RSASignature
+        {
+            let rsaPrivateKey = EVP_PKEY_get0_RSA(self.pointer)
+            let contiguousBlock: ContiguousBytes = block.regions.count == 1 ? block.regions.first! : Array(block)
+            let output = try [UInt8](unsafeUninitializedCapacity: Int(RSA_size(rsaPrivateKey))) { bufferPtr, length in
+                var outputLength = 0
+                let rc = contiguousBlock.withUnsafeBytes { blockPtr in
+                    RSA_sign_raw(
+                        rsaPrivateKey,
+                        &outputLength,
+                        bufferPtr.baseAddress,
+                        bufferPtr.count,
+                        blockPtr.baseAddress,
+                        blockPtr.count,
+                        RSA_NO_PADDING
+                    )
+                }
+                guard rc == 1 else { throw CryptoKitError.internalBoringSSLError() }
                 length = outputLength
             }
             return _RSA.Signing.RSASignature(signatureBytes: output)

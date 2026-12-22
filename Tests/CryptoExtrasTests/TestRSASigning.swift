@@ -1514,6 +1514,42 @@ final class TestRSASigning: XCTestCase {
         try check(SHA384.self)
         try check(SHA512.self)
     }
+
+    func test_unpaddedBlockSignaturesAreTheRawRSAOperation() throws {
+        let key = try _RSA.Signing.PrivateKey(keySize: .bits2048)
+        let digest = SHA256.hash(data: Data("unpadded".utf8))
+        let digestInfoPrefix: [UInt8] = [
+            0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00,
+            0x04, 0x20,
+        ]
+        let payload = digestInfoPrefix + Array(digest)
+        let modulusByteCount = key.keySizeInBits / UInt8.bitWidth
+        let paddingByteCount = modulusByteCount - payload.count - 3
+        let block: [UInt8] = [0x00, 0x01] + [UInt8](repeating: 0xFF, count: paddingByteCount) + [0x00] + payload
+
+        let signature = try key.signature(forUnsafeUncheckedUnpaddedBlock: block)
+
+        XCTAssertEqual(
+            signature.rawRepresentation,
+            try key.signature(for: digest, padding: .insecurePKCS1v1_5).rawRepresentation
+        )
+        XCTAssertTrue(key.publicKey.isValidSignature(signature, forUnsafeUncheckedUnpaddedBlock: block))
+        var other = block
+        other[other.count - 1] ^= 0x01
+        XCTAssertFalse(key.publicKey.isValidSignature(signature, forUnsafeUncheckedUnpaddedBlock: other))
+    }
+
+    func test_unpaddedBlocksMustBeAsLongAsTheModulus() throws {
+        let key = try _RSA.Signing.PrivateKey(keySize: .bits2048)
+        let modulusByteCount = key.keySizeInBits / UInt8.bitWidth
+        for count in [0, 1, modulusByteCount - 1, modulusByteCount + 1] {
+            XCTAssertThrowsError(try key.signature(forUnsafeUncheckedUnpaddedBlock: [UInt8](repeating: 0x01, count: count)), "\(count)")
+        }
+        let signature = try key.signature(forUnsafeUncheckedUnpaddedBlock: [UInt8](repeating: 0x01, count: modulusByteCount))
+        XCTAssertFalse(
+            key.publicKey.isValidSignature(signature, forUnsafeUncheckedUnpaddedBlock: [UInt8](repeating: 0x01, count: modulusByteCount - 1))
+        )
+    }
 }
 
 
