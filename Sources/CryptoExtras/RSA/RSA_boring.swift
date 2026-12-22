@@ -189,6 +189,14 @@ extension BoringSSLRSAPrivateKey {
         try self.backing.signature(forUnsafeUncheckedUnpaddedBlock: block)
     }
 
+    internal func signature<D: DataProtocol>(
+        forUnsafeUncheckedPKCS1v1_5Payload payload: D
+    ) throws
+        -> _RSA.Signing.RSASignature
+    {
+        try self.backing.signature(forUnsafeUncheckedPKCS1v1_5Payload: payload)
+    }
+
     internal func decrypt<D: DataProtocol>(_ data: D, padding: _RSA.Encryption.Padding) throws -> Data {
         try self.backing.decrypt(data, padding: padding)
     }
@@ -1045,6 +1053,34 @@ extension BoringSSLRSAPrivateKey {
                         blockPtr.baseAddress,
                         blockPtr.count,
                         RSA_NO_PADDING
+                    )
+                }
+                guard rc == 1 else { throw CryptoKitError.internalBoringSSLError() }
+                length = outputLength
+            }
+            return _RSA.Signing.RSASignature(signatureBytes: output)
+        }
+
+        fileprivate func signature<D: DataProtocol>(
+            forUnsafeUncheckedPKCS1v1_5Payload payload: D
+        ) throws
+            -> _RSA.Signing.RSASignature
+        {
+            // Matches the verifier, which never accepts an empty payload.
+            guard !payload.isEmpty else { throw CryptoKitError.incorrectParameterSize }
+            let rsaPrivateKey = EVP_PKEY_get0_RSA(self.pointer)
+            let contiguousPayload: ContiguousBytes = payload.regions.count == 1 ? payload.regions.first! : Array(payload)
+            let output = try [UInt8](unsafeUninitializedCapacity: Int(RSA_size(rsaPrivateKey))) { bufferPtr, length in
+                var outputLength = 0
+                let rc = contiguousPayload.withUnsafeBytes { payloadPtr in
+                    RSA_sign_raw(
+                        rsaPrivateKey,
+                        &outputLength,
+                        bufferPtr.baseAddress,
+                        bufferPtr.count,
+                        payloadPtr.baseAddress,
+                        payloadPtr.count,
+                        RSA_PKCS1_PADDING
                     )
                 }
                 guard rc == 1 else { throw CryptoKitError.internalBoringSSLError() }

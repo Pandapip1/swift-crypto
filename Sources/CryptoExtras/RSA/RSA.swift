@@ -467,6 +467,24 @@ extension _RSA.Signing.PrivateKey {
         )
     }
 
+    /// Generates an RSASSA-PKCS1-v1_5 signature over a caller-supplied payload, without building a `DigestInfo`.
+    ///
+    /// This is the signing counterpart of `isValidSignature(_:forUnsafeUncheckedPKCS1v1_5Payload:)`.
+    ///
+    /// - Warning: The caller is responsible for the payload. Signing arbitrary payloads is not a secure signature
+    ///            scheme. This method is provided as a building block for interoperating with verifiers that
+    ///            do not require a `DigestInfo`. Users should prefer `signature(for:padding:)` in most cases.
+    ///
+    /// - Parameter payload: The bytes to carry inside the PKCS#1 v1.5 padding. They must be at most 11 bytes
+    ///                      shorter than the modulus.
+    /// - Returns: The RSA Signature.
+    /// - Throws: If the payload is too long or there is a failure producing the signature.
+    public func signature<D: DataProtocol>(
+        forUnsafeUncheckedPKCS1v1_5Payload payload: D
+    ) throws -> _RSA.Signing.RSASignature {
+        try self.backing.signature(forUnsafeUncheckedPKCS1v1_5Payload: payload)
+    }
+
     /// Generates an RSA signature over a block with no padding applied.
     ///
     /// This is the bare RSA private-key operation, for interoperating with protocols that pad themselves.

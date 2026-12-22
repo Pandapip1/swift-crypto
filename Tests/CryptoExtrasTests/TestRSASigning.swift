@@ -1550,6 +1550,36 @@ final class TestRSASigning: XCTestCase {
             key.publicKey.isValidSignature(signature, forUnsafeUncheckedUnpaddedBlock: [UInt8](repeating: 0x01, count: modulusByteCount - 1))
         )
     }
+
+    func test_pkcs1v15PayloadSignaturesMatchTheDigestAPIAndVerify() throws {
+        let key = try _RSA.Signing.PrivateKey(keySize: .bits2048)
+        let digest = SHA256.hash(data: Data("payload".utf8))
+        let digestInfoPrefix: [UInt8] = [
+            0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00,
+            0x04, 0x20,
+        ]
+        let payload = digestInfoPrefix + Array(digest)
+
+        let signature = try key.signature(forUnsafeUncheckedPKCS1v1_5Payload: payload)
+
+        XCTAssertEqual(signature.rawRepresentation, try key.signature(for: digest, padding: .insecurePKCS1v1_5).rawRepresentation)
+        XCTAssertTrue(key.publicKey.isValidSignature(signature, forUnsafeUncheckedPKCS1v1_5Payload: payload))
+        XCTAssertFalse(key.publicKey.isValidSignature(signature, forUnsafeUncheckedPKCS1v1_5Payload: payload.dropLast()))
+    }
+
+    func test_pkcs1v15PayloadsMayBeAnyBytesThatFit() throws {
+        let key = try _RSA.Signing.PrivateKey(keySize: .bits2048)
+        let modulusByteCount = key.keySizeInBits / UInt8.bitWidth
+        let paddingOverheadByteCount = 11
+        for count in [1, 10, 100, modulusByteCount - paddingOverheadByteCount] {
+            let payload = [UInt8](repeating: 0x5A, count: count)
+            let signature = try key.signature(forUnsafeUncheckedPKCS1v1_5Payload: payload)
+            XCTAssertTrue(key.publicKey.isValidSignature(signature, forUnsafeUncheckedPKCS1v1_5Payload: payload), "\(count)")
+        }
+        for count in [0, modulusByteCount - paddingOverheadByteCount + 1, modulusByteCount] {
+            XCTAssertThrowsError(try key.signature(forUnsafeUncheckedPKCS1v1_5Payload: [UInt8](repeating: 0x5A, count: count)), "\(count)")
+        }
+    }
 }
 
 
