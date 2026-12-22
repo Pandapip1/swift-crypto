@@ -232,7 +232,7 @@ int bssl::ecdsa_sign_fixed(const uint8_t *digest, size_t digest_len,
   // function implements FIPS 186-5, A.3.2, repeating the process on failure.
 
   // Check the group order is large enough. See step 1 of FIPS 186-5, A.3.2.
-  if (BN_num_bits(order) < 224) {
+  if (BN_num_bits(order) < kMinimumECDSAOrderBits) {
     OPENSSL_PUT_ERROR(EC, EC_R_INVALID_GROUP_ORDER);
     return 0;
   }

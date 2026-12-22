@@ -39,6 +39,10 @@ BSSL_NAMESPACE_BEGIN
 // 66 bytes, large enough to fit secp521r1 and brainpoolP512r1, which appear to
 // be the largest fields anyone plausibly uses.
 #define EC_MAX_BYTES 66
+
+// kMinimumECDSAOrderBits is the smallest group order, in bits, accepted for key generation and signing.
+// Built-in groups are at least P-224; 192 admits custom P-192 groups.
+constexpr int kMinimumECDSAOrderBits = 192;
 #define EC_MAX_WORDS ((EC_MAX_BYTES + BN_BYTES - 1) / BN_BYTES)
 #define EC_MAX_COMPRESSED (EC_MAX_BYTES + 1)
 #define EC_MAX_UNCOMPRESSED (2 * EC_MAX_BYTES + 1)

@@ -466,7 +466,7 @@ int EC_KEY_generate_key(EC_KEY *key) {
   // FIPS 186-5, A.2.2, repeating the process on failure.
 
   // Check the group order is large enough. See step 1 of FIPS 186-5, A.2.2.
-  if (EC_GROUP_order_bits(impl->group) < 224) {
+  if (EC_GROUP_order_bits(impl->group) < kMinimumECDSAOrderBits) {
     OPENSSL_PUT_ERROR(EC, EC_R_INVALID_GROUP_ORDER);
     return 0;
   }
