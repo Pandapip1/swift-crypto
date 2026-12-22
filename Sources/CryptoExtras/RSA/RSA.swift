@@ -824,6 +824,7 @@ extension _RSA.Encryption {
         internal enum Backing {
             case _weakAndInsecure_pkcs1v1_5
             case pkcs1_oaep(Digest)
+            case noPadding
         }
 
         internal var backing: Backing
@@ -847,20 +848,41 @@ extension _RSA.Encryption {
         ///
         /// As defined by [RFC 8017 § 7.1](https://datatracker.ietf.org/doc/html/rfc8017#section-7.1).
         public static let PKCS1_OAEP = Self(.pkcs1_oaep(.sha1))
+        public static let PKCS1_OAEP_SHA224 = Self(.pkcs1_oaep(.sha224))
         public static let PKCS1_OAEP_SHA256 = Self(.pkcs1_oaep(.sha256))
+        public static let PKCS1_OAEP_SHA384 = Self(.pkcs1_oaep(.sha384))
+        public static let PKCS1_OAEP_SHA512 = Self(.pkcs1_oaep(.sha512))
+
+        /// No padding: the bare RSA operation.
+        ///
+        /// The data to encrypt or decrypt must be exactly as long as the modulus, and numerically smaller than it.
+        ///
+        /// - Warning: Unpadded RSA is deterministic and malleable. It exists for protocols that pad the message
+        ///            themselves. Prefer OAEP.
+        public static let _WEAK_AND_INSECURE_NO_PADDING = Self(.noPadding)
     }
 
     @available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
     internal enum Digest {
         case sha1
+        case sha224
         case sha256
+        case sha384
+        case sha512
+
+        var digestType: DigestType {
+            switch self {
+            case .sha1: return .sha1
+            case .sha224: return .sha224
+            case .sha256: return .sha256
+            case .sha384: return .sha384
+            case .sha512: return .sha512
+            }
+        }
 
         /// Returns the number of bits in the resulting hash
         var hashBitLength: Int {
-            switch self {
-            case .sha1: return 160
-            case .sha256: return 256
-            }
+            self.digestType.digestLength * UInt8.bitWidth
         }
     }
 }
@@ -896,6 +918,8 @@ extension _RSA.Encryption.PublicKey {
         case let .pkcs1_oaep(Digest):
             // https://datatracker.ietf.org/doc/html/rfc8017#section-7.1.1
             return self.modulusByteCount - (2 * Digest.hashBitLength / 8) - 2
+        case .noPadding:
+            return self.modulusByteCount
         }
     }
     

@@ -550,12 +550,9 @@ extension BoringSSLRSAPublicKey {
                         EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PADDING)
                     case let .pkcs1_oaep(digest):
                         EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_OAEP_PADDING)
-                        switch digest {
-                        case .sha1:
-                            break  // default case, nothing to set
-                        case .sha256:
-                            EVP_PKEY_CTX_set_rsa_oaep_md(ctx, EVP_sha256())
-                        }
+                        EVP_PKEY_CTX_set_rsa_oaep_md(ctx, digest.digestType.dispatchTable)
+                    case .noPadding:
+                        EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_NO_PADDING)
                     }
 
                     var writtenLength = bufferPtr.count
@@ -1081,12 +1078,9 @@ extension BoringSSLRSAPrivateKey {
                         EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PADDING)
                     case let .pkcs1_oaep(digest):
                         EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_OAEP_PADDING)
-                        switch digest {
-                        case .sha1:
-                            break  // default case, nothing to set
-                        case .sha256:
-                            EVP_PKEY_CTX_set_rsa_oaep_md(ctx, EVP_sha256())
-                        }
+                        EVP_PKEY_CTX_set_rsa_oaep_md(ctx, digest.digestType.dispatchTable)
+                    case .noPadding:
+                        EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_NO_PADDING)
                     }
 
                     var writtenLength = bufferPtr.count

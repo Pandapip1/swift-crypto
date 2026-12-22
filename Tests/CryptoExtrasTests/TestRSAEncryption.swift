@@ -314,6 +314,109 @@ final class TestRSAEncryption: XCTestCase {
             XCTAssertEqual(msg, msgDec)
         }
     }
+    private static let appleKeyDER = Data(base64Encoded:
+        "MIIEpQIBAAKCAQEA0DZTGM82T3xmOxeqj5wr9qT5strhSJTl7FHxMJPSXUuhbyKsRsxAVCXoPQOeCL/kvvo3UuS7FBPFJFarJrTE" +
+        "KJ8Oeibrnc5wBgk4lkeVx5bEoKw8lomdmpb/iQlN+aJkB34UbUGEC1sVhbG/wLcwkS+oQ2ILZGqkpytJbAHDdCXZecfslxiRnIdE" +
+        "Pwfz5dCDdJwp7r66FhlM6uhnTxUhn4ZyaXAkbl6h4JYiq23OTjH+a9f16BLHe3/RGMAxJ9Opm4j/D1Oq7apDV5Du9UVOEP2JlTNV" +
+        "LDFK5vqpMQBNWzg84RDYIaoZq2E+6Q5pg6IlFTK2qISCT9jnMXytic7LoQIDAQABAoIBAQC7vVAeHbEV6NBxVfyX8zR89/Kif9QE" +
+        "0yWieZxltdRIBUrx36zBRah3d5q5cUqNDyIdxZYe61l4V/85reAzTWlWS10NbYykRSEjgCsC7lcymVKAoe0bu8hdPOv6z2X8wp05" +
+        "WEjo3ttGNgHpBAYnqcZkEznAUGZ/S91dUp2ogsqPLXTcPEF2lOPot1zCNHN7i/iS3BBWifZWY71Zx4440Z17MJLQT3PoVrV81f/D" +
+        "NPLh8wl8zff+MXJaOVwy1uUjFhBM8ACXhod+t+/xEGZdOuhgi01yTXXitVdrEQqwn5IuwKkruVTAGYldTGnJYItsmiL6cAgnuv9K" +
+        "aUUZDpNr/8pxAoGBAPJfDyrCFIW610fbdmFDa8zFNaw62pVOs27wSSmskGIVgMiJlcdaxAb+Qxzf3+PTuzcCeijwqdK/cc6XjoRC" +
+        "UA5FL3PCzfnylht/Op0xW4JKJ+bhhmOZNPjw1H3N/2sKoc/viPklqRVJ16S3DtwqR9yasrtM2cU7aSvP3MqvDVJNAoGBANvri0Zx" +
+        "wqISB14jIH8KPwX6MTadH9mWqBFgtJBJUNxV+JbQPjo6yRyHtN7TlmFtQW5QFzRpy1Y8SI187BEBCQ+7zroDu5v25FoPHsDaHCwH" +
+        "56T0z1X3frVztvApzg0ncQSKjaKUTLPBiODkhCfqU2axW6MI/uvBzFV5g3Kj+8ClAoGBAM82UiM+Nol2ieNXT8gr+hfhatfKoWIR" +
+        "HPr117cXX4Fb3PSWHEWJ5hoMe5hOFn4TYPXQ2lvyFV6makgz7pZIk2T/5WfU3oCY05jCl3wY3KFxgNe1bE3uiAlk7GZ6HaqINnst" +
+        "0S8g8YPP09tw3fWA+Fs0ryXOuEgVWP8qARwPuRXpAoGAemoinJO2Q4DFmSD0dcK+UhVyT3QmxneWFhY+bBJjcEJqnYhNGxyd1cO0" +
+        "alRc4N5wDXeHcyVwihAEUr22qcBpytg/uktZovdLJNZFyBOgmuHLj4a14qRhY5+FtSmQCMJrppt5O4ZRK74O8yBAb/d/dSpEV/wp" +
+        "6hF2LB33jVi6SgECgYEA75KqXtFD8DWXoJTGttKx9ChOWM5PGDxWI4kQGxnaLHR832fk+6pO6fiiVcnnWkpPthm+WMfsyqgMTc57" +
+        "M3an/LQTEndMPfQCxtyUoKEU6X3MzuBWNVGSrT7KCr1e753VPixwbhQGVqkQO94SzmZrTN71AZ0+7P9ETGQ60bxpKWk="
+    )!
+    private static let appleOAEPSHA1Ciphertext = Data(base64Encoded:
+        "x700wG8dz8q/04GvnX3fk549eLthPPTH0urjsKuIqcJRw8uM1pcwbLZZcpf0Mp4u2jtnyVGS6GDaqinpcPBwOQMJ5DBclEHH5WNW" +
+        "ADCkKQQo80QqFWsA/K6/lnNlcXKN0jMZVqcrSK9ehq7rPg5s+h6hhGoRj1epsfQNttIfrmz9+bmmFr3Sq7GjZf8j8yKfDlSh3etI" +
+        "nJmDoGUSsDZucrlvpjUdDwUHoSLjhM36gT52I0UMJM6vUYxi19YvOxMLW/a/mto003MjVGfHhB1DkQr2YVdyWzmZvpJv+zbwVOvv" +
+        "m0quFVVSX11Hb57tQQa2be4Sg97Xl46q0PM4xB973w=="
+    )!
+    private static let appleOAEPSHA224Ciphertext = Data(base64Encoded:
+        "KuBJN1b/yHPWCcFsk3Hlj881pW0BLP64RBYnPILgzzqIUoVN/e12HC0Pii0zLfzpMKrf/W/IM2mpDCGqQOdAjUzUroaMz/cE26lg" +
+        "BLZXM/H+TaRHAdoyVqEFmRyjb3Mr2mRmq0+wubZbiYBrO2w0MLNA55k32/2bWYPVEKyMqKnvo6WmTIVPjEfzsNve287+zhlLSJ3X" +
+        "0BP0tTsfj6ffj2EPRv7qM81myZ1QOah2NdM+9qOWLko5Kc1Rg/wHOTKOlloPK9rnv3I6+Kp8wS3RERHrThq8nnSCSTYwZbPuMX3x" +
+        "32VwN23dAXKbk+JpAm35RwF9rQC7Q/N4rbgma6xdwA=="
+    )!
+    private static let appleOAEPSHA256Ciphertext = Data(base64Encoded:
+        "FeHN7R5tV4lgdFt069fliKTdv9m1B5SKUIKG4vx78DiEkWuD4UwVErb60Di6t46cQvR0xxRAeKYbxtnwuDH+AN3ESZCZWT+RrPd/" +
+        "IcM0CVCDVdcDfWBhYotqoukhQAzAxGD69Et7FlSoh+1GFm2gw1caW3+d7+FjjLOUOqXBATWfq1hzNL/nUblLsLPKle4/IUqnADQi" +
+        "kUWIcI0goPonDFDXKBSKTlaAiGMdZOdjSKX4iTybG8mwHFs9AuGGIeqnf1T7SSyYgGywo8L+n8JEbPjfA3us8U40rPThswsMEn4C" +
+        "ZLVR1lcuGFkRrY3aht1DlacT9RINAtOhPQwtVBBoxA=="
+    )!
+    private static let appleOAEPSHA384Ciphertext = Data(base64Encoded:
+        "mjSml6kOYFyeMTCq31mlLTaKBFVkanZu6lnb9oWgzghbQs7PMHs+T8LUAUnA9CMQ7F9esDLC+V9Cq0S+6rEXGCPI5Ncg+fxuW2jD" +
+        "WQ1djB7BECqt5HFCEdUl8od+suyqISWhI/V4wcpBqizZaMMPfv/afPmsyh9LAKcuBq1w/muXlv96ia5gUuVVX15843jIwysXIVaE" +
+        "tCy73VtOfBWSYtR81u/Rfbv+YTuD+vqanYbvv1Xteu2g7TwKjjoIBa7inScLYBOfT6413+O6S6Vf7OZmwxhwODWBelfRgpGh+ggk" +
+        "gazUf+yMQiwVKE46iift+YHR7eL6x/Z7TnxzHrMcBg=="
+    )!
+    private static let appleOAEPSHA512Ciphertext = Data(base64Encoded:
+        "z3ihczZ33sCw2HW0/m7OCiwuPUjIOaESHHf27GWc1VHCHa0BkZB2zaAQEurA3ImVqQBpaYulC/CdbRrRNp+EFt+ScoLGUUwVy7Nb" +
+        "MVu6gUIEQFjwzZycZNqjYfDFLr1G+VlHQ7tWH4FPdubbfQxo6ue6D6xMSg6rgVd76mvE37zOZUTAPMPazSraGWHV5ZvDdvEcpXQw" +
+        "2mIqRIo28RM8tDU+rKl2EZrh4pQtZjIZv/BtyRB6yhyaHvwTfSkfsvAraydOU+u6Hs9/PGhDbCEN38IeWmVu+sGxbpvgSG+1cd8s" +
+        "8mqCadgjKFQWlhoYWPosKTXIay2qPiQXnIZmdWUa3g=="
+    )!
+    private static let applePKCS1Ciphertext = Data(base64Encoded:
+        "bMONxerlWddnARLoJluYhEIWFEIETbzXzF0ZRshp45eYrTzRO4jwuDeu0y19SUetc5Aq3QWg3+tAtOltg+B0rZxR1OutX95z/ixa" +
+        "icfMQaztqB4sm8frcCzNh4SVrbifjb8BliUknXBKg+gLeM7/UVdqdGczzTOYoblhjn1DoSUOCDAol7m8sfCeLoUGJymjwiVb5l04" +
+        "FAXaYRsUp5CZ1haayETwIVwTcPHVy786LddSzDe8chrsaCmRBsMHNTsltlzbIaA48nGUBlODOCzf9G4K1opKHap+G9g3U9oHFp+X" +
+        "LQkTUJbLakkI/ynchG9yUH4QrNxJWAXMOwac0bIG0w=="
+    )!
+    private static let appleRawCiphertext = Data(base64Encoded:
+        "VTHgjgadOvf9pklJ8i4AfXdxDicJWWgaun1O/3b77mJtAdxz68e6Spk22PnxvPVsyi2t51dRRYlFwJH0eRIvUBzh2q2s1bEGr1/f" +
+        "1wqiOWNM9A4atVgupN0Fh/ozP5rqAIGi5vw+bQhDIapiAWv5LLsnImyffnltmKtwRAoHXmUoWBNKI5UIgY36oQFawhDoC7Z/8vL2" +
+        "GhdIlsZNbhIdM/ofeGKjUwmbOX3fDmFHHOWaawzKgEhYIbkCkTZ3BnHB9uXbTKOGSW0ntDi3q0WdERbtUhb80zahmTxcV3yzJlfq" +
+        "lzTPUP0M3soiCk1NLQJbKmMzsRWaq3TiqW8+xHA8Xw=="
+    )!
+
+    private static let plaintext = Data("hello apple".utf8)
+
+    func test_oaepWithEveryHashDecryptsCiphertextsFromSecurityFramework() throws {
+        let key = try _RSA.Encryption.PrivateKey(derRepresentation: Self.appleKeyDER)
+        let vectors: [(_RSA.Encryption.Padding, Data)] = [
+            (.PKCS1_OAEP, Self.appleOAEPSHA1Ciphertext),
+            (.PKCS1_OAEP_SHA224, Self.appleOAEPSHA224Ciphertext),
+            (.PKCS1_OAEP_SHA256, Self.appleOAEPSHA256Ciphertext),
+            (.PKCS1_OAEP_SHA384, Self.appleOAEPSHA384Ciphertext),
+            (.PKCS1_OAEP_SHA512, Self.appleOAEPSHA512Ciphertext),
+        ]
+        for (index, (padding, ciphertext)) in vectors.enumerated() {
+            XCTAssertEqual(try key.decrypt(ciphertext, padding: padding), Self.plaintext, "vector \(index)")
+            for (otherIndex, (other, _)) in vectors.enumerated() where otherIndex != index {
+                XCTAssertThrowsError(try key.decrypt(ciphertext, padding: other), "vector \(index) as \(otherIndex)")
+            }
+            let roundTrip = try key.publicKey.encrypt(Self.plaintext, padding: padding)
+            XCTAssertEqual(try key.decrypt(roundTrip, padding: padding), Self.plaintext, "vector \(index)")
+        }
+        XCTAssertEqual(try key.decrypt(Self.applePKCS1Ciphertext, padding: ._WEAK_AND_INSECURE_PKCS_V1_5), Self.plaintext)
+    }
+
+    func test_maximumEncryptSizeFollowsTheOAEPHash() throws {
+        let key = try _RSA.Encryption.PrivateKey(derRepresentation: Self.appleKeyDER).publicKey
+        let sizes = [
+            (_RSA.Encryption.Padding.PKCS1_OAEP, 214), (.PKCS1_OAEP_SHA224, 198), (.PKCS1_OAEP_SHA256, 190),
+            (.PKCS1_OAEP_SHA384, 158), (.PKCS1_OAEP_SHA512, 126), (._WEAK_AND_INSECURE_NO_PADDING, 256),
+        ]
+        for (padding, expected) in sizes {
+            XCTAssertEqual(key.maximumEncryptSize(with: padding), expected)
+        }
+    }
+
+    func test_noPaddingIsTheBareRSAOperation() throws {
+        let key = try _RSA.Encryption.PrivateKey(derRepresentation: Self.appleKeyDER)
+        let block = Data(count: 256 - Self.plaintext.count) + Self.plaintext
+
+        XCTAssertEqual(try key.decrypt(Self.appleRawCiphertext, padding: ._WEAK_AND_INSECURE_NO_PADDING), block)
+        XCTAssertEqual(try key.publicKey.encrypt(block, padding: ._WEAK_AND_INSECURE_NO_PADDING), Self.appleRawCiphertext)
+        XCTAssertThrowsError(try key.publicKey.encrypt(Self.plaintext, padding: ._WEAK_AND_INSECURE_NO_PADDING))
+        XCTAssertThrowsError(try key.decrypt(Self.plaintext, padding: ._WEAK_AND_INSECURE_NO_PADDING))
+    }
 }
 
 struct RSAEncryptionOAEPTestGroup: Codable {
