@@ -445,6 +445,27 @@ extension _RSA.Signing.PrivateKey {
     public func signature<D: DataProtocol>(for data: D, padding: _RSA.Signing.Padding) throws -> _RSA.Signing.RSASignature {
         return try self.signature(for: SHA256.hash(data: data), padding: padding)
     }
+
+    /// Generates an RSA signature over a digest that was computed elsewhere.
+    ///
+    /// - Parameters:
+    ///   - digest: The digest bytes to sign. They must be exactly `H.Digest.byteCount` bytes long.
+    ///   - hashFunction: The hash function that produced the digest, which selects the `DigestInfo` or PSS hash.
+    ///   - padding: The padding to use.
+    /// - Returns: The RSA Signature.
+    /// - Throws: If the digest has the wrong length, or there is a failure producing the signature.
+    public func signature<H: HashFunction, D: DataProtocol>(
+        forPrehashedDigest digest: D,
+        using hashFunction: H.Type,
+        padding: _RSA.Signing.Padding
+    ) throws -> _RSA.Signing.RSASignature {
+        guard digest.count == H.Digest.byteCount else { throw CryptoKitError.incorrectParameterSize }
+        return try self.backing.signature(
+            forDigestBytes: Array(digest),
+            hashDigestType: DigestType(forDigestType: H.Digest.self),
+            padding: padding
+        )
+    }
  }
 
 @available(macOS 10.15, iOS 13, watchOS 6, tvOS 13, macCatalyst 13, visionOS 1.0, *)
@@ -497,6 +518,31 @@ extension _RSA.Signing.PublicKey {
     /// - Returns: True if the signature is valid, false otherwise.
     public func isValidSignature<D: DataProtocol>(_ signature: _RSA.Signing.RSASignature, for data: D, padding: _RSA.Signing.Padding) -> Bool {
         return self.isValidSignature(signature, for: SHA256.hash(data: data), padding: padding)
+    }
+
+    /// Verifies an RSA signature over a digest that was computed elsewhere.
+    ///
+    /// - Parameters:
+    ///   - signature: The signature to verify.
+    ///   - digest: The digest bytes that were signed. They must be exactly `H.Digest.byteCount` bytes long.
+    ///   - hashFunction: The hash function that produced the digest.
+    ///   - padding: The padding to use.
+    /// - Returns: True if the signature is valid, false otherwise, including when the digest has the wrong length.
+    public func isValidSignature<H: HashFunction, D: DataProtocol>(
+        _ signature: _RSA.Signing.RSASignature,
+        forPrehashedDigest digest: D,
+        using hashFunction: H.Type,
+        padding: _RSA.Signing.Padding
+    ) -> Bool {
+        guard digest.count == H.Digest.byteCount,
+            let hashDigestType = try? DigestType(forDigestType: H.Digest.self)
+        else { return false }
+        return self.backing.isValidSignature(
+            signature,
+            forDigestBytes: Array(digest),
+            hashDigestType: hashDigestType,
+            padding: padding
+        )
     }
 
     /// Verifies an RSASSA-PKCS1-v1_5 signature against a caller-supplied payload, without checking that the payload is a `DigestInfo`.

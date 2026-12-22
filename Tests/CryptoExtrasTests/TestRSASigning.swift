@@ -1466,6 +1466,54 @@ final class TestRSASigning: XCTestCase {
             key.publicKey.isValidSignature(signature, for: SHA224.hash(data: Data("x".utf8)), padding: .PSS)
         )
     }
+
+    func test_prehashedDigestSignaturesMatchTheDigestAPI() throws {
+        let key = try _RSA.Signing.PrivateKey(keySize: .bits2048)
+        let message = Data("prehashed digest".utf8)
+        let digest = SHA384.hash(data: message)
+
+        let pkcs1v15 = try key.signature(forPrehashedDigest: Array(digest), using: SHA384.self, padding: .insecurePKCS1v1_5)
+        XCTAssertEqual(pkcs1v15.rawRepresentation, try key.signature(for: digest, padding: .insecurePKCS1v1_5).rawRepresentation)
+        XCTAssertTrue(key.publicKey.isValidSignature(pkcs1v15, for: digest, padding: .insecurePKCS1v1_5))
+        XCTAssertTrue(
+            key.publicKey.isValidSignature(pkcs1v15, forPrehashedDigest: Array(digest), using: SHA384.self, padding: .insecurePKCS1v1_5)
+        )
+
+        let pss = try key.signature(forPrehashedDigest: Array(digest), using: SHA384.self, padding: .PSS)
+        XCTAssertTrue(key.publicKey.isValidSignature(pss, for: digest, padding: .PSS))
+        XCTAssertTrue(key.publicKey.isValidSignature(pss, forPrehashedDigest: Array(digest), using: SHA384.self, padding: .PSS))
+        XCTAssertFalse(key.publicKey.isValidSignature(pss, forPrehashedDigest: Array(digest), using: SHA256.self, padding: .PSS))
+    }
+
+    func test_prehashedDigestsMustHaveTheHashLength() throws {
+        let key = try _RSA.Signing.PrivateKey(keySize: .bits2048)
+        let short = [UInt8](repeating: 1, count: SHA256.Digest.byteCount - 1)
+        let long = [UInt8](repeating: 1, count: SHA256.Digest.byteCount + 1)
+        for digest in [short, long] {
+            for padding in [_RSA.Signing.Padding.insecurePKCS1v1_5, .PSS] {
+                XCTAssertThrowsError(try key.signature(forPrehashedDigest: digest, using: SHA256.self, padding: padding))
+            }
+        }
+        let signature = try key.signature(for: SHA256.hash(data: Data()), padding: .PSS)
+        XCTAssertFalse(key.publicKey.isValidSignature(signature, forPrehashedDigest: short, using: SHA256.self, padding: .PSS))
+    }
+
+    func test_prehashedDigestsAcceptEverySupportedHash() throws {
+        let key = try _RSA.Signing.PrivateKey(keySize: .bits2048)
+        let message = Data("every hash".utf8)
+        func check<H: HashFunction>(_: H.Type) throws {
+            let digest = Array(H.hash(data: message))
+            for padding in [_RSA.Signing.Padding.insecurePKCS1v1_5, .PSS] {
+                let signature = try key.signature(forPrehashedDigest: digest, using: H.self, padding: padding)
+                XCTAssertTrue(key.publicKey.isValidSignature(signature, forPrehashedDigest: digest, using: H.self, padding: padding))
+            }
+        }
+        try check(Insecure.SHA1.self)
+        try check(SHA224.self)
+        try check(SHA256.self)
+        try check(SHA384.self)
+        try check(SHA512.self)
+    }
 }
 
 

@@ -171,6 +171,16 @@ extension BoringSSLRSAPrivateKey {
         try self.backing.signature(for: digest, padding: padding)
     }
 
+    internal func signature<Bytes: ContiguousBytes>(
+        forDigestBytes digest: Bytes,
+        hashDigestType: DigestType,
+        padding: _RSA.Signing.Padding
+    ) throws
+        -> _RSA.Signing.RSASignature
+    {
+        try self.backing.signature(forDigestBytes: digest, hashDigestType: hashDigestType, padding: padding)
+    }
+
     internal func decrypt<D: DataProtocol>(_ data: D, padding: _RSA.Encryption.Padding) throws -> Data {
         try self.backing.decrypt(data, padding: padding)
     }
@@ -199,6 +209,20 @@ extension BoringSSLRSAPublicKey {
         forUnsafeUncheckedPKCS1v1_5Payload payload: D
     ) -> Bool {
         self.backing.isValidSignature(signature, forUnsafeUncheckedPKCS1v1_5Payload: payload)
+    }
+
+    func isValidSignature<Bytes: ContiguousBytes>(
+        _ signature: _RSA.Signing.RSASignature,
+        forDigestBytes digest: Bytes,
+        hashDigestType: DigestType,
+        padding: _RSA.Signing.Padding
+    ) -> Bool {
+        self.backing.isValidSignature(
+            signature,
+            forDigestBytes: digest,
+            hashDigestType: hashDigestType,
+            padding: padding
+        )
     }
 
     internal func encrypt<D: DataProtocol>(_ data: D, padding: _RSA.Encryption.Padding) throws -> Data {
@@ -373,7 +397,20 @@ extension BoringSSLRSAPublicKey {
             for digest: D,
             padding: _RSA.Signing.Padding
         ) -> Bool {
-            let hashDigestType = try! DigestType(forDigestType: D.self)
+            self.isValidSignature(
+                signature,
+                forDigestBytes: digest,
+                hashDigestType: try! DigestType(forDigestType: D.self),
+                padding: padding
+            )
+        }
+
+        fileprivate func isValidSignature<Bytes: ContiguousBytes>(
+            _ signature: _RSA.Signing.RSASignature,
+            forDigestBytes digest: Bytes,
+            hashDigestType: DigestType,
+            padding: _RSA.Signing.Padding
+        ) -> Bool {
             let rsaPublicKey = EVP_PKEY_get0_RSA(self.pointer)
 
             return signature.withUnsafeBytes { signaturePtr in
@@ -883,8 +920,21 @@ extension BoringSSLRSAPrivateKey {
         ) throws
             -> _RSA.Signing.RSASignature
         {
+            try self.signature(
+                forDigestBytes: digest,
+                hashDigestType: DigestType(forDigestType: D.self),
+                padding: padding
+            )
+        }
+
+        fileprivate func signature<Bytes: ContiguousBytes>(
+            forDigestBytes digest: Bytes,
+            hashDigestType: DigestType,
+            padding: _RSA.Signing.Padding
+        ) throws
+            -> _RSA.Signing.RSASignature
+        {
             let rsaPrivateKey = EVP_PKEY_get0_RSA(self.pointer)
-            let hashDigestType = try DigestType(forDigestType: D.self)
             let outputSize = Int(RSA_size(rsaPrivateKey))
 
             let output = try [UInt8](unsafeUninitializedCapacity: outputSize) { bufferPtr, length in
