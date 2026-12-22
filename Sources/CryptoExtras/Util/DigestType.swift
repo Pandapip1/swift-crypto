@@ -38,6 +38,8 @@ struct DigestType: @unchecked Sendable {
 
     static let sha1 = DigestType(EVP_sha1(), NID_sha1, digestLength: 20)
 
+    static let sha224 = DigestType(EVP_sha224(), NID_sha224, digestLength: 28)
+
     static let sha256 = DigestType(EVP_sha256(), NID_sha256, digestLength: 32)
 
     static let sha384 = DigestType(EVP_sha384(), NID_sha384, digestLength: 48)
@@ -48,6 +50,8 @@ struct DigestType: @unchecked Sendable {
         switch digestType {
         case is Insecure.SHA1.Digest.Type:
             self = .sha1
+        case is SHA224Digest.Type:
+            self = .sha224
         case is SHA256.Digest.Type:
             self = .sha256
         case is SHA384.Digest.Type:

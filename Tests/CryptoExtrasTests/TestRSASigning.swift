@@ -1426,6 +1426,46 @@ final class TestRSASigning: XCTestCase {
             """
         XCTAssertThrowsError(try BoringSSLRSAPublicKey(pemRepresentation: badPEM))
     }
+
+    func test_sha224SignaturesCarryTheSHA224DigestInfo() throws {
+        let key = try _RSA.Signing.PrivateKey(keySize: .bits2048)
+        let message = Data("SHA-224 DigestInfo".utf8)
+        let digest = SHA224.hash(data: message)
+        let digestInfoPrefix: [UInt8] = [
+            0x30, 0x2d, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x04, 0x05, 0x00,
+            0x04, 0x1c,
+        ]
+
+        let signature = try key.signature(for: digest, padding: .insecurePKCS1v1_5)
+
+        XCTAssertTrue(key.publicKey.isValidSignature(signature, for: digest, padding: .insecurePKCS1v1_5))
+        XCTAssertTrue(
+            key.publicKey.isValidSignature(
+                signature,
+                forUnsafeUncheckedPKCS1v1_5Payload: digestInfoPrefix + Array(digest)
+            )
+        )
+        XCTAssertFalse(
+            key.publicKey.isValidSignature(
+                signature,
+                for: SHA224.hash(data: Data("another message".utf8)),
+                padding: .insecurePKCS1v1_5
+            )
+        )
+    }
+
+    func test_sha224PSSSignaturesVerifyAndRejectOtherDigests() throws {
+        let key = try _RSA.Signing.PrivateKey(keySize: .bits2048)
+        let digest = SHA224.hash(data: Data("SHA-224 PSS".utf8))
+
+        let signature = try key.signature(for: digest, padding: .PSS)
+
+        XCTAssertTrue(key.publicKey.isValidSignature(signature, for: digest, padding: .PSS))
+        XCTAssertFalse(key.publicKey.isValidSignature(signature, for: SHA256.hash(data: Data("SHA-224 PSS".utf8)), padding: .PSS))
+        XCTAssertFalse(
+            key.publicKey.isValidSignature(signature, for: SHA224.hash(data: Data("x".utf8)), padding: .PSS)
+        )
+    }
 }
 
 
@@ -1511,4 +1551,3 @@ struct RSAPrimitivesTestGroup: Codable {
 struct RSAPrimitivesTestVectors: Codable {
     let testGroups: [RSAPrimitivesTestGroup]
 }
-
