@@ -579,6 +579,18 @@ extension _RSA.Signing.PublicKey {
         )
     }
 
+    /// Applies the bare RSA public-key operation to a signature and returns the block it recovers.
+    ///
+    /// - Warning: The block is not validated in any way. Interpreting it is the caller's responsibility, and
+    ///            getting that wrong breaks the security of the signature scheme. Users should prefer
+    ///            `isValidSignature(_:for:padding:)` in most cases.
+    ///
+    /// - Parameter signature: The signature to apply the public key to.
+    /// - Returns: The recovered block, as long as the modulus, or nil if the signature is not a valid RSA value.
+    public func unsafeRecoveredBlock(from signature: _RSA.Signing.RSASignature) -> Data? {
+        self.backing.unsafeRecoveredBlock(from: signature)
+    }
+
     /// Verifies an RSA signature against a block with no padding applied.
     ///
     /// - Parameters:

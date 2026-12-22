@@ -1580,6 +1580,32 @@ final class TestRSASigning: XCTestCase {
             XCTAssertThrowsError(try key.signature(forUnsafeUncheckedPKCS1v1_5Payload: [UInt8](repeating: 0x5A, count: count)), "\(count)")
         }
     }
+
+    func test_recoveredBlockOfAPKCS1SignatureIsItsEncodedMessage() throws {
+        let key = try _RSA.Signing.PrivateKey(keySize: .bits2048)
+        let payload = [UInt8](repeating: 0x42, count: 20)
+        let signature = try key.signature(forUnsafeUncheckedPKCS1v1_5Payload: payload)
+
+        let block = try XCTUnwrap(key.publicKey.unsafeRecoveredBlock(from: signature))
+
+        let modulusByteCount = key.keySizeInBits / UInt8.bitWidth
+        XCTAssertEqual(block.count, modulusByteCount)
+        XCTAssertEqual(Array(block.prefix(2)), [0x00, 0x01])
+        XCTAssertEqual(Array(block.suffix(payload.count)), payload)
+        XCTAssertEqual(block[block.endIndex - payload.count - 1], 0x00)
+    }
+
+    func test_recoveredBlockRoundTripsAnUnpaddedBlock() throws {
+        let key = try _RSA.Signing.PrivateKey(keySize: .bits2048)
+        let modulusByteCount = key.keySizeInBits / UInt8.bitWidth
+        let block = Data([0x00] + (1..<modulusByteCount).map { UInt8(truncatingIfNeeded: $0) })
+
+        let signature = try key.signature(forUnsafeUncheckedUnpaddedBlock: block)
+
+        XCTAssertEqual(key.publicKey.unsafeRecoveredBlock(from: signature), block)
+        XCTAssertNil(key.publicKey.unsafeRecoveredBlock(from: _RSA.Signing.RSASignature(rawRepresentation: Data(repeating: 0xFF, count: modulusByteCount))))
+        XCTAssertNil(key.publicKey.unsafeRecoveredBlock(from: _RSA.Signing.RSASignature(rawRepresentation: Data([0x01]))))
+    }
 }
 
 
