@@ -417,6 +417,58 @@ final class TestRSAEncryption: XCTestCase {
         XCTAssertThrowsError(try key.publicKey.encrypt(Self.plaintext, padding: ._WEAK_AND_INSECURE_NO_PADDING))
         XCTAssertThrowsError(try key.decrypt(Self.plaintext, padding: ._WEAK_AND_INSECURE_NO_PADDING))
     }
+
+    private static let implicitRejectionOAEPSHA256Message = try! Array(hexString: "8cb28fa534fd1e03c38b5f36fabd356d3d0eb6e74c310204fc2d7e52e14f81095a7a44a22a643290af603ec948fba513770afac30f8287b314333499aeb8cb67dcbd6a67463642d73f308933d7da93f798c6813c59f9")
+    private static let implicitRejectionOAEPSHA1Message = try! Array(hexString: "1e8b87186e8299c0399141a437167baa8c9d232f750c59a69dc8b9a22c3641e558a769b8e1e0e2774b052b9e6b4326adb5c499fb0181afdfc28c5e8b78d169fa35a7e8191b02726fb5fd14f9ce81583fb4a987ea0cea700c3a4397d3090ffa8c2ae87958edb5b658d9bcc89ffae157c7d0989894e4f262b3947052992821af077ef433bf76d5429074632a17cd24532ba4a1506481e4231ab105a397eaebf87b283e8108ff5622794a849bfdb44a14755f3552347a78a2")
+
+    func test_implicitRejectionDecryptsWellFormedPKCS1Ciphertexts() throws {
+        let key = try _RSA.Encryption.PrivateKey(derRepresentation: Self.appleKeyDER)
+
+        let message = try key.decrypt(Self.applePKCS1Ciphertext, padding: ._WEAK_AND_INSECURE_PKCS_V1_5_IMPLICIT_REJECTION)
+
+        XCTAssertEqual(message, Self.plaintext)
+        let fresh = try key.publicKey.encrypt(Self.plaintext, padding: ._WEAK_AND_INSECURE_PKCS_V1_5_IMPLICIT_REJECTION)
+        XCTAssertEqual(try key.decrypt(fresh, padding: ._WEAK_AND_INSECURE_PKCS_V1_5), Self.plaintext)
+        XCTAssertEqual(try key.decrypt(fresh, padding: ._WEAK_AND_INSECURE_PKCS_V1_5_IMPLICIT_REJECTION), Self.plaintext)
+    }
+
+    func test_implicitRejectionAnswersMalformedCiphertextsWithAFixedPseudoRandomMessage() throws {
+        let key = try _RSA.Encryption.PrivateKey(derRepresentation: Self.appleKeyDER)
+        let padding = _RSA.Encryption.Padding._WEAK_AND_INSECURE_PKCS_V1_5_IMPLICIT_REJECTION
+        XCTAssertThrowsError(try key.decrypt(Self.appleOAEPSHA256Ciphertext, padding: ._WEAK_AND_INSECURE_PKCS_V1_5))
+
+        let first = try key.decrypt(Self.appleOAEPSHA256Ciphertext, padding: padding)
+        let second = try key.decrypt(Self.appleOAEPSHA256Ciphertext, padding: padding)
+        let other = try key.decrypt(Self.appleOAEPSHA1Ciphertext, padding: padding)
+
+        XCTAssertEqual(first, second)
+        XCTAssertEqual(Array(first), Self.implicitRejectionOAEPSHA256Message)
+        XCTAssertEqual(Array(other), Self.implicitRejectionOAEPSHA1Message)
+        XCTAssertNotEqual(first, other)
+        let paddingByteCount = 11
+        XCTAssertLessThanOrEqual(first.count, key.keySizeInBits / UInt8.bitWidth - paddingByteCount)
+    }
+
+    func test_implicitRejectionDependsOnTheKey() throws {
+        let key = try _RSA.Encryption.PrivateKey(derRepresentation: Self.appleKeyDER)
+        let otherKey = try _RSA.Encryption.PrivateKey(keySize: .bits2048)
+        let padding = _RSA.Encryption.Padding._WEAK_AND_INSECURE_PKCS_V1_5_IMPLICIT_REJECTION
+        let ciphertext = try otherKey.publicKey.encrypt(Self.plaintext, padding: padding)
+
+        XCTAssertNotEqual(try key.decrypt(ciphertext, padding: padding), Self.plaintext)
+        XCTAssertEqual(try key.decrypt(ciphertext, padding: padding), try key.decrypt(ciphertext, padding: padding))
+    }
+
+    func test_implicitRejectionStillRefusesCiphertextsOfTheWrongSize() throws {
+        let key = try _RSA.Encryption.PrivateKey(derRepresentation: Self.appleKeyDER)
+        let padding = _RSA.Encryption.Padding._WEAK_AND_INSECURE_PKCS_V1_5_IMPLICIT_REJECTION
+        let modulusByteCount = key.keySizeInBits / UInt8.bitWidth
+
+        XCTAssertThrowsError(try key.decrypt(Data(), padding: padding))
+        XCTAssertThrowsError(try key.decrypt(Data(count: modulusByteCount - 1), padding: padding))
+        XCTAssertThrowsError(try key.decrypt(Data(count: modulusByteCount + 1), padding: padding))
+        XCTAssertThrowsError(try key.decrypt(Data(repeating: 0xFF, count: modulusByteCount), padding: padding))
+    }
 }
 
 struct RSAEncryptionOAEPTestGroup: Codable {

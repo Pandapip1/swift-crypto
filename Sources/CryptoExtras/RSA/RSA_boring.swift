@@ -580,7 +580,7 @@ extension BoringSSLRSAPublicKey {
                     EVP_PKEY_encrypt_init(ctx)
 
                     switch padding.backing {
-                    case ._weakAndInsecure_pkcs1v1_5:
+                    case ._weakAndInsecure_pkcs1v1_5, ._weakAndInsecure_pkcs1v1_5ImplicitRejection:
                         EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PADDING)
                     case let .pkcs1_oaep(digest):
                         EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_OAEP_PADDING)
@@ -1129,6 +1129,23 @@ extension BoringSSLRSAPrivateKey {
                 data.regions.count == 1 ? data.regions.first! : Array(data)
             let writtenLength: CInt = try output.withUnsafeMutableBytes { bufferPtr in
                 try contiguousData.withUnsafeBytes { dataPtr in
+                    if case ._weakAndInsecure_pkcs1v1_5ImplicitRejection = padding.backing {
+                        var writtenLength = 0
+                        guard
+                            RSA_decrypt_pkcs1_implicit_rejection(
+                                rsaPrivateKey,
+                                &writtenLength,
+                                bufferPtr.baseAddress,
+                                bufferPtr.count,
+                                dataPtr.baseAddress,
+                                dataPtr.count
+                            ) == 1
+                        else {
+                            throw CryptoKitError.internalBoringSSLError()
+                        }
+                        return CInt(writtenLength)
+                    }
+
                     let ctx = EVP_PKEY_CTX_new(self.pointer, nil)
                     defer {
                         EVP_PKEY_CTX_free(ctx)
@@ -1136,7 +1153,7 @@ extension BoringSSLRSAPrivateKey {
 
                     EVP_PKEY_decrypt_init(ctx)
                     switch padding.backing {
-                    case ._weakAndInsecure_pkcs1v1_5:
+                    case ._weakAndInsecure_pkcs1v1_5, ._weakAndInsecure_pkcs1v1_5ImplicitRejection:
                         EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PADDING)
                     case let .pkcs1_oaep(digest):
                         EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_OAEP_PADDING)

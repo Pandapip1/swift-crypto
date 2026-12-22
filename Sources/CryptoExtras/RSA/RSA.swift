@@ -853,6 +853,7 @@ extension _RSA.Encryption {
     public struct Padding: Sendable {
         internal enum Backing {
             case _weakAndInsecure_pkcs1v1_5
+            case _weakAndInsecure_pkcs1v1_5ImplicitRejection
             case pkcs1_oaep(Digest)
             case noPadding
         }
@@ -873,6 +874,15 @@ extension _RSA.Encryption {
         ///
         /// When you have a choice, you should always favor OAEP over this.
         public static let _WEAK_AND_INSECURE_PKCS_V1_5 = Self(._weakAndInsecure_pkcs1v1_5)
+
+        /// PKCS#1 v1.5 padding that does not reveal whether a ciphertext was well formed.
+        ///
+        /// Encrypts like ``_WEAK_AND_INSECURE_PKCS_V1_5``. Decrypting a ciphertext whose padding is invalid does not fail:
+        /// it returns a pseudo-random message of pseudo-random length, fixed by the private key and the ciphertext, so
+        /// repeated decryptions agree and the caller learns nothing about the padding. The padding check and the
+        /// choice of message are constant-time. This blocks the Bleichenbacher chosen-ciphertext attack, but the
+        /// padding is still weak: prefer OAEP.
+        public static let _WEAK_AND_INSECURE_PKCS_V1_5_IMPLICIT_REJECTION = Self(._weakAndInsecure_pkcs1v1_5ImplicitRejection)
 
         /// PKCS#1 OAEP padding
         ///
@@ -942,7 +952,7 @@ extension _RSA.Encryption.PublicKey {
     /// 4096|PKCS-OAEP|470 bytes
     public func maximumEncryptSize(with padding: _RSA.Encryption.Padding) -> Int {
         switch padding.backing {
-        case ._weakAndInsecure_pkcs1v1_5:
+        case ._weakAndInsecure_pkcs1v1_5, ._weakAndInsecure_pkcs1v1_5ImplicitRejection:
             // https://www.rfc-editor.org/rfc/rfc8017#section-7.2
             return self.modulusByteCount - 11
         case let .pkcs1_oaep(Digest):

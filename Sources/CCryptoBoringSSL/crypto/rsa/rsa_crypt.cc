@@ -19,6 +19,8 @@
 #include <CCryptoBoringSSL_bn.h>
 #include <CCryptoBoringSSL_err.h>
 #include <CCryptoBoringSSL_evp.h>
+#include <CCryptoBoringSSL_hmac.h>
+#include <CCryptoBoringSSL_sha.h>
 #include <CCryptoBoringSSL_mem.h>
 #include <CCryptoBoringSSL_rand.h>
 #include <CCryptoBoringSSL_rsa.h>
@@ -510,6 +512,108 @@ int RSA_decrypt(RSA *rsa, size_t *out_len, uint8_t *out, size_t max_out,
   }
 
   return rsa_default_decrypt(rsa, out_len, out, max_out, in, in_len, padding);
+}
+
+namespace {
+
+constexpr size_t kMaxModulusBytes = OPENSSL_RSA_MAX_MODULUS_BITS / 8;
+constexpr size_t kImplicitRejectionLabelLen = 8;
+constexpr size_t kImplicitRejectionDigestLen = SHA256_DIGEST_LENGTH;
+
+// Fills `out` with `out_len` bytes of HMAC-SHA256(`key`, `label` || counter) blocks.
+void implicit_rejection_stream(uint8_t *out, size_t out_len,
+                               const uint8_t key[kImplicitRejectionDigestLen],
+                               const char label[kImplicitRejectionLabelLen]) {
+  uint8_t block_input[kImplicitRejectionLabelLen + 4];
+  OPENSSL_memcpy(block_input, label, kImplicitRejectionLabelLen);
+  uint8_t block[kImplicitRejectionDigestLen];
+  for (uint32_t counter = 0; out_len > 0; counter++) {
+    CRYPTO_store_u32_be(block_input + kImplicitRejectionLabelLen, counter);
+    unsigned block_len;
+    HMAC(EVP_sha256(), key, kImplicitRejectionDigestLen, block_input,
+         sizeof(block_input), block, &block_len);
+    const size_t n = out_len < sizeof(block) ? out_len : sizeof(block);
+    OPENSSL_memcpy(out, block, n);
+    out += n;
+    out_len -= n;
+  }
+}
+
+}  // namespace
+
+int RSA_decrypt_pkcs1_implicit_rejection(RSA *rsa, size_t *out_len,
+                                         uint8_t *out, size_t max_out,
+                                         const uint8_t *in, size_t in_len) {
+  auto *impl = FromOpaque(rsa);
+  const size_t rsa_size = RSA_size(rsa);
+  if (rsa_size < RSA_PKCS1_PADDING_SIZE || rsa_size > kMaxModulusBytes ||
+      max_out < rsa_size || impl->d == nullptr) {
+    OPENSSL_PUT_ERROR(RSA, RSA_R_KEY_SIZE_TOO_SMALL);
+    return 0;
+  }
+
+  uint8_t em[kMaxModulusBytes];
+  size_t em_len;
+  if (!RSA_decrypt(rsa, &em_len, em, rsa_size, in, in_len, RSA_NO_PADDING) ||
+      em_len != rsa_size) {
+    return 0;
+  }
+
+  // The same checks as RSAES-PKCS1-v1_5 decoding, kept as masks.
+  crypto_word_t zero_index = 0, looking_for_index = CONSTTIME_TRUE_W;
+  for (size_t i = 2; i < rsa_size; i++) {
+    crypto_word_t equals0 = constant_time_is_zero_w(em[i]);
+    zero_index =
+        constant_time_select_w(looking_for_index & equals0, i, zero_index);
+    looking_for_index = constant_time_select_w(equals0, 0, looking_for_index);
+  }
+  crypto_word_t valid = constant_time_eq_w(em[0], 0);
+  valid &= constant_time_eq_w(em[1], 2);
+  valid &= ~looking_for_index;
+  valid &= constant_time_ge_w(zero_index, 2 + 8);
+  zero_index++;
+
+  // A pseudo-random message and length, fixed by the key and the ciphertext.
+  uint8_t d_bytes[kMaxModulusBytes];
+  uint8_t key[kImplicitRejectionDigestLen];
+  uint8_t kdk[kImplicitRejectionDigestLen];
+  if (!BN_bn2bin_padded(d_bytes, rsa_size, impl->d.get())) {
+    return 0;
+  }
+  SHA256(d_bytes, rsa_size, key);
+  OPENSSL_cleanse(d_bytes, sizeof(d_bytes));
+  unsigned kdk_len;
+  HMAC(EVP_sha256(), key, sizeof(key), in, in_len, kdk, &kdk_len);
+  OPENSSL_cleanse(key, sizeof(key));
+
+  const size_t max_message = rsa_size - RSA_PKCS1_PADDING_SIZE;
+  uint8_t length_bytes[sizeof(uint64_t)];
+  implicit_rejection_stream(length_bytes, sizeof(length_bytes), kdk, "length..");
+  uint64_t synthetic_len = 0;
+  for (uint8_t byte : length_bytes) {
+    synthetic_len = (synthetic_len << 8) | byte;
+  }
+  synthetic_len %= (max_message + 1);
+
+  uint8_t synthetic[kMaxModulusBytes];
+  implicit_rejection_stream(synthetic, max_message, kdk, "message.");
+  OPENSSL_cleanse(kdk, sizeof(kdk));
+
+  const crypto_word_t real_len = rsa_size - zero_index;
+  const crypto_word_t result_len =
+      constant_time_select_w(valid, real_len, (crypto_word_t)synthetic_len);
+  for (size_t j = 0; j < max_message; j++) {
+    uint8_t real_byte = 0;
+    for (size_t i = 0; i < rsa_size; i++) {
+      real_byte |= em[i] & constant_time_eq_w(i, zero_index + j);
+    }
+    uint8_t byte = constant_time_select_8(valid, real_byte, synthetic[j]);
+    out[j] = byte & constant_time_lt_8(j, result_len);
+  }
+  OPENSSL_cleanse(em, sizeof(em));
+
+  *out_len = result_len;
+  return 1;
 }
 
 int RSA_private_decrypt(size_t flen, const uint8_t *from, uint8_t *to, RSA *rsa,

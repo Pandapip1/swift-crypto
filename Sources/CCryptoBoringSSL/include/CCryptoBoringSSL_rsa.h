@@ -273,6 +273,19 @@ OPENSSL_EXPORT int RSA_decrypt(RSA *rsa, size_t *out_len, uint8_t *out,
                                size_t max_out, const uint8_t *in, size_t in_len,
                                int padding);
 
+// RSA_decrypt_pkcs1_implicit_rejection decrypts an RSAES-PKCS1-v1_5 ciphertext
+// without telling the caller whether its padding was valid. When the padding
+// is invalid it still succeeds, returning a pseudo-random message of
+// pseudo-random length that depends only on the private key and the ciphertext,
+// so repeated decryptions agree. This blocks Bleichenbacher-style oracles.
+// The padding check and the choice between the real and the pseudo-random
+// message are constant-time. The `max_out` argument must be at least
+// `RSA_size`. It returns 1 on success, or 0 if the ciphertext is out of range
+// or the wrong length.
+OPENSSL_EXPORT int RSA_decrypt_pkcs1_implicit_rejection(
+    RSA *rsa, size_t *out_len, uint8_t *out, size_t max_out, const uint8_t *in,
+    size_t in_len);
+
 // RSA_public_encrypt encrypts `flen` bytes from `from` to the public key in
 // `rsa` and writes the encrypted data to `to`. The `to` buffer must have at
 // least `RSA_size` bytes of space. It returns the number of bytes written, or
