@@ -46,6 +46,7 @@ add_library(CryptoExtras
   "Digests/SHA512256Digest.swift"
   "EC/Curve25519+PEM.swift"
   "EC/ObjectIdentifier.swift"
+  "EC/P192.swift"
   "EC/PKCS8DERRepresentation.swift"
   "EC/PKCS8PrivateKey.swift"
   "EC/RFC8410AlgorithmIdentifier.swift"
